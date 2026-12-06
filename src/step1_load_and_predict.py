@@ -1,12 +1,12 @@
 """
 STEP 1: Load the images and the model, then predict.
 
-Run:  python step1_load_and_predict.py
+Run (from the project folder):  python -m src.step1_load_and_predict
 """
 import matplotlib.pyplot as plt
 import torch
 
-from common import (RESULTS, TRUE_CLASS, image_paths, short_name, load_image,
+from src.common import (RESULTS, TRUE_CLASS, image_paths, short_name, load_image,
                     ask_model, answer)
 
 # ---------------------------------------------------------------------------

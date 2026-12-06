@@ -1,12 +1,12 @@
 """
 STEP 2: Find the issues (Task 1: patterns + hypotheses).
 
-Run:  python step2_find_issues.py
+Run (from the project folder):  python -m src.step2_find_issues
 """
 import matplotlib.pyplot as plt
 import pandas as pd
 
-from common import (RESULTS, TRUE_CLASS, BACKGROUND, image_paths, short_name,
+from src.common import (RESULTS, TRUE_CLASS, BACKGROUND, image_paths, short_name,
                     load_image, ask_model)
 
 # ---------------------------------------------------------------------------

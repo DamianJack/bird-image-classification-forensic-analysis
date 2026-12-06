@@ -9,7 +9,7 @@ Test 4 (H4): resize the image differently-> if H4 is true, the predictions chang
 The bird outlines (masks) were made once with a pre-trained segmentation model
 and are stored in data/masks/ (True = bird pixel).
 
-Run:  python step4_experiments.py
+Run (from the project folder):  python -m src.step4_experiments
 """
 from pathlib import Path
 
@@ -19,7 +19,7 @@ import numpy as np
 from PIL import Image
 from torchvision import transforms
 
-from common import RESULTS, TRUE_CLASS, image_paths, short_name, load_image, ask_model, answer
+from src.common import RESULTS, TRUE_CLASS, image_paths, short_name, load_image, ask_model, answer
 
 # ---------------------------------------------------------------------------
 # Load the 5 images and their bird masks

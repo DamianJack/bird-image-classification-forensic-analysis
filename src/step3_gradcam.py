@@ -6,7 +6,7 @@ What:  a heatmap showing which parts of the image the model uses for its
 Why:   tests H1. If the model decides by the background, the red area
        spreads onto the water / land instead of staying on the bird.
 
-Run:  python step3_gradcam.py
+Run (from the project folder):  python -m src.step3_gradcam
 """
 import matplotlib.pyplot as plt
 from PIL import Image
@@ -14,7 +14,7 @@ from pytorch_grad_cam import GradCAM
 from pytorch_grad_cam.utils.model_targets import ClassifierOutputTarget
 from pytorch_grad_cam.utils.image import show_cam_on_image
 
-from common import (RESULTS, TRUE_CLASS, model, to_input, image_paths,
+from src.common import (RESULTS, TRUE_CLASS, model, to_input, image_paths,
                     short_name, load_image, ask_model, answer)
 
 # Grad-CAM looks at the last convolution block of the network

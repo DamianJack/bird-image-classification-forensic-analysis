@@ -8,7 +8,7 @@ This is only a tool to locate the bird. It is not part of the evidence.
 Saves one mask per image to data/masks/ (True = bird pixel, 224x224)
 and a picture to check the masks: results/masks_check.png
 
-Run:  python make_masks.py
+Run (from the project folder):  python -m src.make_masks
 """
 from pathlib import Path
 
@@ -17,7 +17,7 @@ import numpy as np
 import torch
 from torchvision.models.detection import maskrcnn_resnet50_fpn_v2, MaskRCNN_ResNet50_FPN_V2_Weights
 
-from common import RESULTS, image_paths, short_name, load_image
+from src.common import RESULTS, image_paths, short_name, load_image
 
 MASK_DIR = Path("data/masks")
 MASK_DIR.mkdir(parents=True, exist_ok=True)
