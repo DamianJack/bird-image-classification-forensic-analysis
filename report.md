@@ -189,11 +189,10 @@ Bird removal and background swap both involve image editing, which leaves artefa
 
 | Hypothesis | Verdict | Evidence |
 |---|---|---|
-| H1: background shortcut | **Supported** for these edited examples as background *sensitivity*, not exclusive reliance | Bird removal retains the original classes; background swaps flip both errors but not the other three. Editing artefacts limit the causal claim |
-| H2: biased internal evaluation | **Not verifiable** | It contains five customer photos and masks, but no internal test images, labels, or group-level results |
-| H3: colour shortcut | **Partially supported for the gull; not supported as a general explanation for both errors** | Extreme lightening flips the gull only; the albatross stays landbird and darkened tern/pelican stay waterbird. Grayscale conversion changes no class |
-| H4: preprocessing mismatch | **Not indicated by these tests, but not ruled out** | All five labels stayed the same with three resize/crop settings, although confidence changed. The training-time transform is undocumented, so we cannot tell whether the tested settings match it. |
-
+| H1: background shortcut | **Supported:** the model is sensitive to the background but does not rely on it alone | All five predictions stayed the same after the bird was removed. Swapping the background flipped both wrong predictions, but not the other three. Image-editing artefacts may have influenced these results. |
+| H2: biased internal evaluation | **Cannot be verified** | The dataset has only the five customer photos and their masks. It has no internal test images, labels or results per bird/background group. |
+| H3: colour shortcut | **Partly supported for the gull only:** it does not explain both errors | Extreme lightening flipped the gull, but not the albatross. The darkened tern and pelican were still classified as waterbirds. Converting to grayscale changed no predictions. |
+| H4: preprocessing mismatch | **Not indicated, but not ruled out** | All five predictions stayed the same across three resize/crop settings, although confidence changed. The training preprocessing is undocumented, so we do not know whether any setting matches it. |
 ### 3.5 Why the internal accuracy could be so high
 
 Overall accuracy is an average weighted by how often each kind of image appears:
