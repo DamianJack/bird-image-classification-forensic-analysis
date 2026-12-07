@@ -80,13 +80,9 @@ print(f"\nSaved: {RESULTS / 'step2_pattern.png'}")
 
 print("""
 === Hypotheses ===
-  H1: the model learned the BACKGROUND (water = waterbird, land = landbird), not the bird.
-  H2: the internal test had typical backgrounds, so the shortcut looked like 99% / 98%.
-      Reasoning (no internal data available, so this is argued, not proven):
-        - 2 mistakes in 5 is very unlikely at 98.5% accuracy (Issue 3)
-          -> the customer's images differ from the internal test images
-        - the model fails only when the background does not fit (Issue 1)
-          -> the internal test most likely had typical backgrounds
+  H1: background cues affect predictions; controlled edits test this in Task 2.
+  H2: internal evaluation bias is plausible but cannot be tested without its images,
+      labels, and group-level results. The five customer examples do not establish it.
   H3 (alternative): the model learned the bird's COLOUR (white = waterbird, grey = landbird).
-      The wrong birds are grey, the correct waterbirds white -> must be tested in Task 2.
+      Test bird lightness while holding the background fixed in Task 2.
 """)
