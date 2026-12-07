@@ -10,7 +10,7 @@ pip install -r requirements.txt
 
 python -m src.step1_load_and_predict   # load model + images, predict
 python -m src.step2_find_issues        # patterns in the predictions
-python -m src.make_masks               # bird masks (needed for step 3 and 4)
+python -m src.make_masks               # bird masks (needed for step 4)
 python -m src.step3_gradcam            # Grad-CAM heatmaps
 python -m src.step4_experiments        # remove bird, swap background, colour, resize tests
 ```
