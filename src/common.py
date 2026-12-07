@@ -11,7 +11,7 @@ from torchvision import transforms
 
 from waterbirds_model import load_model
 
-IMAGE_DIR = Path("data/images")
+IMAGE_DIR = Path("images")
 RESULTS = Path("results")
 RESULTS.mkdir(exist_ok=True)
 plt.rcParams["savefig.bbox"] = "tight"      # saved figures include the title
@@ -72,4 +72,3 @@ def answer(p_water):
     if p_water > 0.5:
         return f"waterbird ({p_water:.0%})"
     return f"landbird ({1 - p_water:.0%})"
-
