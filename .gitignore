@@ -1,5 +1,4 @@
 data/
-images/
 *.DS_Store
 venv/
 __pycache__/
