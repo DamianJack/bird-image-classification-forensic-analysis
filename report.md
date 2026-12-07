@@ -18,7 +18,7 @@ The true class comes from the species (terns, gulls, albatrosses and pelicans ar
 
 ### What stands out
 
-In these five examples, all three birds on their typical class-associated backgrounds are classified correctly, while both waterbirds photographed on land are wrong.
+Here, a typical pairing means a landbird on land or a waterbird on water; an atypical pairing means a landbird on water or a waterbird on land. In these five examples, all three typical pairings are classified correctly, while both waterbirds photographed on land are wrong.
 
 ![Pattern](results/step2_pattern.png)
 
@@ -176,17 +176,7 @@ P(waterbird) for the two misclassified birds (decision threshold 0.5):
 
 Across the three resize/crop settings, albatross P(waterbird) ranges from 0.001 to 0.091, still far below 0.5.
 
-### 3.3 Why the evidence supports this diagnosis
-
-1. **The original pattern suggests a background problem.** Both errors are waterbirds photographed on land; the other three examples have their usual bird/background pairing. Five photos show a pattern, not how common it is.
-2. **The background swap is the clearest intervention.** With the bird pixels held fixed, the gull and albatross change from landbird on land to waterbird on water. The other three labels stay the same. The image composites may introduce artefacts, so this is evidence of sensitivity, not proof about every natural image.
-3. **Bird removal is supporting, but weaker, evidence.** All five inpainted images keep their original class. Masks and inpainting change the image, so this does not prove that a natural background alone is sufficient.
-4. **The colour results are mixed.** Doubling brightness raises both error scores only slightly. More extreme brightening changes the gull from P(waterbird) = 0.007 to 0.735, but the albatross only reaches 0.025. Darkening the tern and pelican does not change their waterbird labels. This points to brightness affecting the gull, not to one colour rule explaining both errors.
-5. **The tested resize/crop changes do not flip any labels.** Confidence moves, but all five classes stay the same. Since the training transform is not documented, this cannot rule out every possible preprocessing mismatch.
-
-Bird removal and background swap both involve image editing, which leaves artefacts. They point in the same direction, but they do not identify which background detail (water, texture, colour or horizon) the model uses.
-
-### 3.4 Verdicts on the initial hypotheses
+### 3.3 Verdicts on the initial hypotheses
 
 | Hypothesis | Verdict | Evidence |
 |---|---|---|
@@ -195,32 +185,16 @@ Bird removal and background swap both involve image editing, which leaves artefa
 | H3: colour shortcut | **Partly supported for the gull only:** it does not explain both errors | Extreme lightening flipped the gull, but not the albatross. The darkened tern and pelican were still classified as waterbirds. Converting to grayscale changed no predictions. |
 | H4: preprocessing mismatch | **Not indicated, but not ruled out** | All five predictions stayed the same across three resize/crop settings, although confidence changed. The training preprocessing is undocumented, so we do not know whether any setting matches it. |
 
-### 3.5 Why the internal accuracy could be so high
+### 3.4 Why the internal accuracy could be so high
 
-Overall accuracy is an average weighted by how often each kind of image appears:
+Overall accuracy is weighted by how often each image group appears:
 
-`overall = (1 − p) × accuracy on typical images + p × accuracy on atypical images`
+`overall = (1 − p) × typical-group accuracy + p × atypical-group accuracy`
 
-Here, typical images are landbirds on land and waterbirds on water; atypical images have the opposite pairings. `p` is the share of atypical images in the test set. A rare group therefore has little influence on the total. The table below is an **illustration, not a measurement**. It assumes perfect accuracy on typical images and shows the largest `p` that still gives 98.5% overall.
+Here, typical means landbirds on land or waterbirds on water; atypical means landbirds on water or waterbirds on land. `p` is the share of atypical examples. For example, if typical-group accuracy were 100% and atypical-group accuracy 0%, then a test set with 98.5% overall accuracy would have 1.5% atypical examples. This is an illustration, not evidence about the colleagues' test set.
 
-| Assumed accuracy on atypical images | Largest possible share of atypical images |
-|---|---|
-| 0% | 1.5% |
-| 50% | 3% |
-| 80% | 7.5% |
-| 90% | 15% |
-
-So a model can report about 98.5% while performing badly on atypical images, provided these are rare in the test set. If training and test data share the same bird/background correlation, the shortcut is rewarded in both.
-
-**What our evidence shows and does not show:** the experiments show that changing the background can change the model's answers, and the lightness edit can change the gull's answer. They do not show that the internal test set was imbalanced, because we do not have it. The "1 in 458" estimate is the chance of at least two errors in five photos only if each photo were an independent random sample from the same population as a model with 98.5% accuracy. These customer photos are not known to be such a sample, so that calculation does not prove that the internal and customer image distributions differ.
-
-**How to verify H2:** obtain the internal test set, label each image by bird type and background, and report the image count and accuracy for all four groups, plus the worst-group accuracy. H2 would be supported if atypical groups are rare and clearly less accurate. It would be weakened if the groups are balanced and accuracy is high in all of them.
-
-### 3.6 Limitations and reproducibility
+### 3.5 Limitations
 
 - There are only five customer images, so no failure rate can be estimated.
-- The masks are automatic, and inpainting, pasting, and synthetic colour/lightness edits can create artefacts or unnatural images.
-- Confidence values are softmax scores; five images are too few to judge calibration.
-- `src/common.py` reads the supplied photos from `data/images/`.
-- Before the controlled tests, run `python -m src.make_masks`. It writes masks to `data/masks/` (ignored by version control) and downloads pretrained segmentation weights on first use.
-- The checkpoint does not identify the training-time resize/crop transform, so the resize experiment only tests sensitivity to plausible transforms.
+- Image-editing and synthetic brightness changes can introduce artefacts/unnatural images.
+- The training-time resize/crop transform is undocumented, so the tested settings cannot rule out every preprocessing mismatch.
