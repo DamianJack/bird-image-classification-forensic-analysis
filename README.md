@@ -5,10 +5,12 @@ analyze the deployable model performance and investigate the problems
 
 From the project folder, with the virtual environment active:
 
+Place the supplied customer photos in `data/images/` before running the analysis.
+
 ```bash
 pip install -r requirements.txt
 
-python -m src.step1_load_and_predict   # load model + images, predict
+python -m src.step1_load_and_predict   # load model + data/images, predict
 python -m src.step2_find_issues        # patterns in the predictions
 python -m src.make_masks               # bird masks (needed for step 4)
 python -m src.step3_gradcam            # Grad-CAM heatmaps

@@ -219,6 +219,6 @@ So a model can report about 98.5% while performing badly on atypical images, pro
 - There are only five customer images, so no failure rate can be estimated.
 - The masks are automatic, and inpainting, pasting, and synthetic colour/lightness edits can create artefacts or unnatural images.
 - Confidence values are softmax scores; five images are too few to judge calibration.
-- `src/common.py` reads the supplied photos from `images/`.
+- `src/common.py` reads the supplied photos from `data/images/`.
 - Before the controlled tests, run `python -m src.make_masks`. It writes masks to `data/masks/` (ignored by version control) and downloads pretrained segmentation weights on first use.
 - The checkpoint does not identify the training-time resize/crop transform, so the resize experiment only tests sensitivity to plausible transforms.

@@ -11,7 +11,7 @@ from torchvision import transforms
 
 from waterbirds_model import load_model
 
-IMAGE_DIR = Path("images")
+IMAGE_DIR = Path("data/images")
 RESULTS = Path("results")
 RESULTS.mkdir(exist_ok=True)
 plt.rcParams["savefig.bbox"] = "tight"      # saved figures include the title
