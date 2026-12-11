@@ -18,7 +18,7 @@ The true class comes from the species (terns, gulls, albatrosses and pelicans ar
 
 ### What stands out
 
-The errors follow the background. Every bird on its typical background is classified correctly (3/3), and both waterbirds photographed on land are wrong (0/2).
+Here, a typical pairing means a landbird on land or a waterbird on water; an atypical pairing means a landbird on water or a waterbird on land. In these five examples, all three typical pairings are classified correctly, while both waterbirds photographed on land are wrong.
 
 ![Pattern](results/step2_pattern.png)
 
@@ -26,22 +26,22 @@ Both mistakes go the same way, waterbird to landbird. We have no landbird on wat
 
 The model is also confidently wrong. Average confidence is 99.8% while accuracy is 60%, and the two errors come with 99.3% and 99.7%. The gull and albatross are large, sharp, typical seabirds, so a hard image doesn't explain it either.
 
-The internal numbers don't fit. At the reported ~98.5% accuracy, two or more errors in five images has a probability of
+The internal numbers don't fit at first glance. If five independent images came from the same population as a model with 98.5% accuracy, two or more errors would have probability
 
 $$1 - 0.985^5 - 5 \cdot 0.015 \cdot 0.985^4 \approx 0.002 \quad (\text{about 1 in 458}),$$
 
-so the customer's images must differ from the ones used internally.
+but these five customer examples are not a random sample from the colleagues' test set. This calculation is only a conditional comparison; it does not prove that the internal and customer image distributions differ.
 
 One more thing: the two wrong birds are grey and the correct waterbirds are white. With five images, colour fits the errors as well as the background does.
 
 ### Hypotheses
 
 - **H1 (main), background shortcut.** The model has learned to recognise water vs. land, alongside or instead of the bird. That explains why it's right when the background fits, wrong when it doesn't, and very sure either way.
-- **H2, biased internal evaluation.** The colleagues' test images mostly showed birds on their typical background, so the shortcut was rewarded and gave 99%/98%. Real photos often show waterbirds on land (nests, cliffs, flying over coasts), where it fails.
+- **H2, potentially biased internal evaluation.** If the colleagues' test set mostly showed birds on their typical backgrounds, that correlation could have been rewarded and produced high aggregate accuracy. This needs the test-set background/class breakdown to verify; real photos can show waterbirds on land (nests, cliffs, or coasts).
 - **H3 (alternative), colour shortcut.** White bird means waterbird, dark bird means landbird.
 - **H4 (alternative), preprocessing mismatch.** The customer images are resized or cropped differently than in training.
 
-H1 and H2 together explain both the good internal results and the customer's experience. H3 and H4 have to be ruled out.
+H1 is the main explanation to test. H2 could explain the gap between aggregate internal accuracy and customer failures, but cannot be verified without the colleagues' evaluation data. H3 and H4 are alternatives to test rather than assume away.
 
 ## Task 2: Forensic Analysis
 
@@ -50,11 +50,11 @@ H1 and H2 together explain both the good internal results and the customer's exp
 | Hypothesis | If true we expect | Test |
 |---|---|---|
 | H1 | attention spreads onto the background; removing the bird keeps the answer; the same bird on water flips to waterbird | Grad-CAM, remove the bird, swap the background |
-| H2 | correct when the background fits, wrong when it doesn't | argued from H1 and the probability above |
-| H3 | brightening the grey birds flips them to waterbird | change only the bird's brightness |
+| H2 | internal accuracy is lower on atypical bird/background combinations than on typical combinations | compare group counts and accuracy in the colleagues' test set; it is not included in this repository |
+| H3 | changing bird lightness or colour changes predictions in the expected direction | alter only masked bird pixels while keeping the background fixed |
 | H4 | other resize/crop settings change the predictions | predict with three settings |
 
-Grad-CAM shows where the model looks but not what causes the decision, so the controlled experiments carry the main evidence. Each changes one thing and compares P(waterbird) before and after. We dropped occlusion sensitivity: small patches can't hide a background that fills most of the image, while the experiments can replace all of it. We don't have the colleagues' test data, so H2 can only be argued.
+Grad-CAM shows where the model looks but not what causes the decision, so the controlled experiments carry the main evidence. Each changes one thing and compares P(waterbird) before and after. We dropped occlusion sensitivity: small patches can't hide a background that fills most of the image, while the experiments can replace all of it. The repository has the five customer photos and their masks, but no colleagues' test images, labels, or group-level evaluation results. H2 therefore cannot be tested from the available files.
 
 Code: `step3_gradcam.py`, `step4_experiments.py`. Figures are in `results/`.
 
@@ -64,9 +64,9 @@ Grad-CAM builds a heatmap of the regions that support the predicted class, from 
 
 ![Grad-CAM](results/step3_gradcam.png)
 
-The heat is centred on or around the bird in all five images, so the bird isn't ignored. But it spreads well past the outline, onto the water around the tern and pelican and the branches around the warbler. For the gull, the "landbird" evidence sits on the lower half of the bird, the part in front of the brown scrub; the head and wings against the grey sky get almost nothing. For the albatross it spreads onto the nest and rock.
+The strongest heat is on or near the bird in all five images. Some lower-intensity activation extends into nearby scene regions, such as branches around the warbler and water around the tern and pelican. For the gull, the strongest area is around the lower body and adjacent scrub; for the albatross, most activation is on the head and body, with some spread into nearby nest/rock. These overlays do not show clean separation between bird and background.
 
-So the model uses the bird together with its surroundings, and in both failures the landbird evidence is where land is visible. That fits H1 but is weak on its own. At 7×7 the bird's edge and the background next to it blur together, and Grad-CAM only shows correlation.
+This is consistent with the model using bird and scene information, but does not prove which pixels cause a prediction. At 7×7, bird edges and nearby background are blurred together. The controlled interventions below provide the stronger evidence for H1.
 
 ### Method 2: Controlled experiments
 
@@ -74,7 +74,7 @@ We separated each bird from its background with a mask from a pre-trained Mask R
 
 **Test 1, remove the bird (H1).** We erased the bird and filled the gap with OpenCV inpainting. If the model needs the bird, the answer should change.
 
-| Image | With bird | Bird removed |
+| Image | Original | Bird removed/inpainted |
 |---|---|---|
 | Warbler | landbird 100% | landbird 97% |
 | Tern | waterbird 100% | waterbird 98% |
@@ -82,9 +82,9 @@ We separated each bird from its background with a mask from a pre-trained Mask R
 | Albatross | landbird 100% | landbird 100% |
 | Pelican | waterbird 100% | waterbird 99% |
 
-All five keep their answer with almost the same confidence, with no bird in the picture. An empty lake is a "waterbird", an empty nest a "landbird". The background alone is enough, which supports H1.
+All five retain the same class after the masked bird region is inpainted, with high softmax confidence. The inpainted pelican image is still classified as waterbird and the inpainted albatross image as landbird. This supports the claim that these edited scenes can sustain the original decisions, but segmentation and inpainting artifacts mean this is not a clean test of an untouched background alone.
 
-**Test 2, same bird on a different background (H1).** We pasted each bird onto an empty land background (the albatross's nest) and an empty water background (the pelican's lake). The bird pixels are identical; only the background changes.
+**Test 2, same bird on a different background (H1).** We pasted each bird's masked pixels onto inpainted land (the albatross scene) and water (the pelican scene) backgrounds. Within each pair, the bird pixels are unchanged and the non-bird scene pixels are replaced; the composites also introduce mask-edge and inpainting artifacts.
 
 | Bird | On land | On water |
 |---|---|---|
@@ -96,42 +96,105 @@ All five keep their answer with almost the same confidence, with no bird in the 
 
 ![Background swap](results/step4_test2_swap_chart.png)
 
-The gull and albatross flip completely, from about 99% landbird to 97–99% waterbird, with the same bird pixels. The tern, pelican and warbler keep their label on both backgrounds, so the model has learned something about those distinctive birds. This supports a refined H1: the model combines bird and background, and the background decides when the bird isn't clearly recognised. That's what happened to the customer's gull and albatross.
+The gull changes from about 98% landbird on land to 99% waterbird on water; the albatross changes from about 99% landbird to 97% waterbird, with the same bird pixels in each pair. The warbler, tern, and pelican keep their labels on both backgrounds. This is the strongest evidence for H1 on the two customer failures: the background intervention can reverse their outputs, while the other examples show the model is not simply applying a universal water-versus-land rule. The experiment cannot identify the exact visual cue within the replacement background, and the composite artifacts remain a limitation.
 
-**Test 3, brighter bird (H3).** We doubled the brightness of only the bird pixels. P(waterbird):
+**Test 3, brighter bird (H3).** We doubled the RGB values of only the bird pixels, clipping values at 255. P(waterbird):
 
 | Bird | Original | 2× brighter | On water |
 |---|---|---|---|
 | Gull | 0.01 | 0.06 | 0.99 |
 | Albatross | 0.00 | 0.05 | 0.97 |
 
-Brightening barely moves the prediction, while changing the background flips it. H3 is rejected.
+This modest brightness edit raises both scores but does not flip either class. To separate bird lightness from hue and saturation, we ran another controlled test.
+
+**Test 3b, bird colour and brightness (H3).** We kept each background unchanged. First, we turned only the masked bird pixels grayscale while keeping their brightness about the same. Then we made only those bird pixels darker or brighter while trying to preserve their colours. The brightness scale runs from 0 (black) to 255 (white); clipping means the edited pixels may not reach the target exactly. The chart shows P(waterbird), with x markers for the grayscale versions.
+
+![Bird brightness experiment](results/step4_test3_lightness.png)
+
+| Image | Original | Grayscale (brightness kept) | Darker (target 90) | Brighter (target 220) | Very bright (target 240) |
+|---|---:|---:|---:|---:|---:|
+| Warbler | 0.000 | 0.000 | 0.000 | 0.005 | 0.016 |
+| Tern | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
+| Gull | 0.007 | 0.012 | 0.008 | 0.375 | **0.735** |
+| Albatross | 0.003 | 0.044 | 0.010 | 0.012 | 0.025 |
+| Pelican | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
+
+Only the strongly brightened gull crosses the 0.5 decision threshold: the average brightness of pixels marked as the gull reaches about 224, and P(waterbird) rises from 0.007 to 0.735. The albatross pixels reach about 230 after the same edit, but the model still predicts landbird (P = 0.025). The tern and pelican remain waterbirds even after their bird pixels are darkened to an average near 90. Grayscale conversion raises P(waterbird) from 0.003 to 0.044 for the albatross and from 0.007 to 0.012 for the gull, but flips neither class. These results show that colour and brightness can affect scores, and that extreme brightening can change the gull's class; they do not support a simple colour rule that explains both customer errors. The synthetic edits may also look unlike natural birds.
 
 **Test 4, resize and crop (H4).** P(waterbird) under three settings:
 
 | Setting | Warbler | Tern | Gull | Albatross | Pelican |
 |---|---|---|---|---|---|
-| Resize 256, crop 224 (default) | 0.000 | 1.000 | 0.007 | 0.003 | 1.000 |
+| Resize to 256×256, centre crop 224×224 (default) | 0.000 | 1.000 | 0.007 | 0.003 | 1.000 |
 | Squash to 224×224 | 0.000 | 1.000 | 0.001 | 0.001 | 1.000 |
-| Keep aspect ratio, crop 224 | 0.000 | 1.000 | 0.008 | 0.091 | 1.000 |
+| Keep aspect ratio, resize short side to 224, centre crop 224×224 | 0.000 | 1.000 | 0.008 | 0.091 | 1.000 |
 
-Nothing changes, and the gull and albatross stay confidently wrong. H4 is rejected.
+No class changes across these settings, although confidence does change: for example, the albatross reaches P(waterbird) = 0.091 with aspect-preserving resize but remains below the 0.5 decision threshold. This does not support preprocessing as the cause of the two wrong labels under the tested settings. The checkpoint does not document the training-time resize/crop transform, so these checks cannot establish whether the tested settings match the original training or deployment pipeline.
 
-## Conclusion
+## Task 3: Diagnosis and Verification
 
-| Hypothesis | Evidence | Verdict |
+### 3.1 Final diagnosis
+
+The strongest evidence is that the model is sensitive to background changes. Keeping the bird pixels fixed and replacing land with water flips both misclassified waterbirds from landbird to waterbird. This supports a background shortcut in these edited examples, but does not prove that the background alone caused the original mistakes.
+
+The colour tests add a smaller, more specific finding: making the gull extremely bright also changes its class, while the albatross remains wrong. So brightness may contribute to the gull error, but it does not explain both errors. The five customer photos are too few to estimate how often these failures occur in normal use.
+
+### 3.2 Summary of evidence
+
+The experiments were rerun from the repository scripts.
+
+#### Quantitative analysis
+
+| Customer examples | Correct |
+|---|---|
+| Typical bird/background combination | 3/3 |
+| Atypical combination (waterbird on land) | 0/2 |
+| Total | 3/5 |
+
+Both errors have about 99% softmax confidence, making them high-confidence errors rather than predictions near the 0.5 decision threshold. ([Original predictions](results/step1_predictions.png))
+
+#### Visualization
+
+Grad-CAM heat is strongest on or near the bird, with some heat on nearby scene areas ([maps](results/step3_gradcam.png)). On its own, this does **not** establish a background shortcut. The final feature map is only 7×7, and a heat map shows where the model responds, not what would change its answer. We therefore tested the cause with interventions.
+
+#### Controlled experiments
+
+| Experiment | What changed | Result | Conclusion |
+|---|---|---|---|
+| Bird removal ([images](results/step4_test1_remove_bird.png), [masks](results/masks_check.png)) | Bird masked and inpainted | All 5 edited images keep their original class, with 97–100% confidence | Consistent with scene context influencing predictions; masks and inpainting mean this does not prove that the scene alone is sufficient |
+| Background swap ([composites](results/step4_test2_swap_images.png), [chart](results/step4_test2_swap_chart.png)) | Bird pixels held fixed while the surrounding background is replaced | Gull and albatross flip; the other 3 do not | Supports background influence in the edited examples; compositing artefacts limit stronger causal claims |
+| Bird colour/brightness ([brightness](results/step4_test3_colour.png), [colour controls](results/step4_test3_lightness.png)) | Bird pixels brightened, turned grayscale, or darkened/lightened; background fixed | Strong brightening flips the gull only; albatross stays landbird and darkened tern/pelican stay waterbird | Brightness affects the gull prediction, but does not explain both errors |
+| Resize/crop | Three preprocessing settings | All 5 keep their class | The errors persist across the tested settings |
+
+P(waterbird) for the two misclassified birds (decision threshold 0.5):
+
+| Intervention | Gull | Albatross |
 |---|---|---|
-| H1 background shortcut | Grad-CAM spreads onto the background; the background alone reproduces 5/5 predictions; the gull and albatross flip when only the background changes | supported |
-| H2 biased evaluation | errors only when the background doesn't fit; 2 errors in 5 is about 1 in 458 at the reported accuracy | consistent, but not proven |
-| H3 colour | brightening the birds changes nothing | rejected |
-| H4 preprocessing | three settings give the same predictions | rejected |
+| Swap: land background | about 0.02 | about 0.01 |
+| Swap: water background | **about 0.99** | **about 0.97** |
+| Brightness: before → after | 0.01 → 0.06 | 0.00 → 0.05 |
 
-The model has learned a shortcut: water in the picture means waterbird, land means landbird. It does use the bird and recognises distinctive species like the tern, pelican and warbler on any background. For birds it doesn't recognise clearly, the background decides. If the internal test images mostly showed birds on their usual background, the shortcut is almost always right, which explains 99%/98%. The customer photographs waterbirds on land, a gull over scrubland and an albatross on its nest, and there the shortcut is wrong with more than 99% confidence.
+Across the three resize/crop settings, albatross P(waterbird) ranges from 0.001 to 0.091, still far below 0.5.
 
-### Limitations
+### 3.3 Verdicts on the initial hypotheses
 
-- We looked at five images. They show the shortcut exists and causes these errors, not how often it happens in the customer's data.
-- Erasing and pasting birds leaves blurred patches and sharp edges. The effects are large and consistent, so the artefacts alone are unlikely to explain them.
-- Grad-CAM is coarse (7×7) and only correlational. The causal evidence comes from the experiments.
-- The masks come from an automatic segmentation model and are approximate.
-- H2 can't be confirmed without the colleagues' test data.
+| Hypothesis | Verdict | Evidence |
+|---|---|---|
+| H1: background shortcut | **Supported:** the model is sensitive to the background but does not rely on it alone | All five predictions stayed the same after the bird was removed. Swapping the background flipped both wrong predictions, but not the other three. Image-editing artefacts may have influenced these results. |
+| H2: biased internal evaluation | **Cannot be verified** | The dataset has only the five customer photos and their masks. It has no internal test images, labels or results per bird/background group. |
+| H3: colour shortcut | **Partly supported for the gull only:** it does not explain both errors | Extreme lightening flipped the gull, but not the albatross. The darkened tern and pelican were still classified as waterbirds. Converting to grayscale changed no predictions. |
+| H4: preprocessing mismatch | **Not indicated, but not ruled out** | All five predictions stayed the same across three resize/crop settings, although confidence changed. The training preprocessing is undocumented, so we do not know whether any setting matches it. |
+
+### 3.4 Why the internal accuracy could be so high
+
+Overall accuracy is weighted by how often each image group appears:
+
+`overall = (1 − p) × typical-group accuracy + p × atypical-group accuracy`
+
+Here, typical means landbirds on land or waterbirds on water; atypical means landbirds on water or waterbirds on land. `p` is the share of atypical examples. For example, if typical-group accuracy were 100% and atypical-group accuracy 0%, then a test set with 98.5% overall accuracy would have 1.5% atypical examples. This is an illustration, not evidence about the colleagues' test set.
+
+### 3.5 Limitations
+
+- There are only five customer images, so no failure rate can be estimated.
+- Image-editing and synthetic brightness changes can introduce artefacts/unnatural images.
+- The training-time resize/crop transform is undocumented, so the tested settings cannot rule out every preprocessing mismatch.

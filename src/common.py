@@ -72,4 +72,3 @@ def answer(p_water):
     if p_water > 0.5:
         return f"waterbird ({p_water:.0%})"
     return f"landbird ({1 - p_water:.0%})"
-

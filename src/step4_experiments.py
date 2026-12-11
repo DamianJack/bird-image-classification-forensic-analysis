@@ -3,7 +3,7 @@ STEP 4: Controlled experiments - change ONE thing and see if the answer changes.
 
 Test 1 (H1): remove the bird             -> if H1 is true, the answer stays the same
 Test 2 (H1): put the bird on water/land  -> if H1 is true, the answer follows the background
-Test 3 (H3): make the bird brighter      -> if H3 is true, grey birds become waterbirds
+Test 3 (H3): change bird brightness/lightness -> check whether bird colour changes predictions
 Test 4 (H4): resize the image differently-> if H4 is true, the predictions change
 
 The bird outlines (masks) were made once with a pre-trained segmentation model
@@ -46,6 +46,24 @@ def brighter(img, mask, factor=2):
     out = img.astype(float)
     out[mask] = np.clip(out[mask] * factor, 0, 255)
     return out.astype(np.uint8)
+
+
+def shift_bird_lightness(img, mask, target_mean):
+    """Shift the bird mask's mean Lab lightness while retaining its a/b channels."""
+    lab = cv2.cvtColor(img, cv2.COLOR_RGB2LAB).astype(np.float32)
+    lightness = lab[:, :, 0]
+    lightness[mask] = np.clip(
+        lightness[mask] + target_mean - float(lightness[mask].mean()), 0, 255
+    )
+    return cv2.cvtColor(np.rint(lab).astype(np.uint8), cv2.COLOR_LAB2RGB)
+
+
+def grayscale_bird(img, mask):
+    """Remove bird chroma while keeping its per-pixel grayscale luminance."""
+    gray = cv2.cvtColor(img, cv2.COLOR_RGB2GRAY)
+    out = img.copy()
+    out[mask] = np.repeat(gray[mask, None], 3, axis=1)
+    return out
 
 
 # ===========================================================================
@@ -137,6 +155,53 @@ for ax, name in zip(axes, ["Slaty_Backed_Gull", "Sooty_Albatross"]):
 plt.suptitle("Test 3: what changes the answer, colour or background?", y=1.03)
 plt.tight_layout()
 plt.savefig(RESULTS / "step4_test3_colour.png")
+
+# A separate lightness sweep keeps the bird's Lab a/b channels and the background fixed.
+print("\n=== Test 3b: controlled bird lightness (Lab L, 0-255) ===")
+lightness_targets = [90, 220, 240]
+lightness_results = {}
+grayscale_results = {}
+for i, name in enumerate(names):
+    original_l = cv2.cvtColor(images[i], cv2.COLOR_RGB2LAB)[:, :, 0]
+    original_mean = float(original_l[masks[i]].mean())
+    points = [(original_mean, ask_model(images[i]))]
+    grayscale_img = grayscale_bird(images[i], masks[i])
+    grayscale_l = cv2.cvtColor(grayscale_img, cv2.COLOR_RGB2LAB)[:, :, 0]
+    grayscale_results[name] = (
+        float(grayscale_l[masks[i]].mean()),
+        ask_model(grayscale_img),
+    )
+    for target in lightness_targets:
+        edited = shift_bird_lightness(images[i], masks[i], target)
+        actual_l = cv2.cvtColor(edited, cv2.COLOR_RGB2LAB)[:, :, 0]
+        actual_mean = float(actual_l[masks[i]].mean())
+        points.append((actual_mean, ask_model(edited)))
+    lightness_results[name] = points
+    print(
+        f"  {name:20s} original L={original_mean:.1f}, P={points[0][1]:.3f}; "
+        f"grayscale L={grayscale_results[name][0]:.1f}, "
+        f"P={grayscale_results[name][1]:.3f}; "
+        + "; ".join(
+            f"target {target} -> L={point[0]:.1f}, P={point[1]:.3f}"
+            for target, point in zip(lightness_targets, points[1:])
+        )
+    )
+
+plt.figure(figsize=(9, 5))
+for name, points in lightness_results.items():
+    points = sorted(points, key=lambda point: point[0])
+    actual_l, probabilities = zip(*points)
+    line, = plt.plot(actual_l, probabilities, marker="o", label=name)
+    gray_l, gray_p = grayscale_results[name]
+    plt.scatter([gray_l], [gray_p], marker="x", color=line.get_color(), zorder=3)
+plt.axhline(0.5, color="black", ls="--", lw=1)
+plt.xlabel("Mean bird lightness (Lab L, 0-255)")
+plt.ylabel("P(waterbird)")
+plt.ylim(0, 1.05)
+plt.title("Test 3b: bird lightness changes with background fixed (x = grayscale)")
+plt.legend(fontsize=8)
+plt.tight_layout()
+plt.savefig(RESULTS / "step4_test3_lightness.png")
 
 # ===========================================================================
 # Test 4 (H4): different resize / crop settings
